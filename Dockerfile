@@ -1,6 +1,9 @@
-FROM ghcr.io/wiiu-env/devkitppc:20260204
+FROM ghcr.io/wiiu-env/devkitppc:20260225
 
-COPY --from=ghcr.io/wiiu-env/wiiumodulesystem:20230719 /artifacts $DEVKITPRO
-COPY --from=ghcr.io/wiiu-env/libiopshell:20260219 /artifacts $DEVKITPRO
+COPY --from=ghcr.io/wiiu-env/wiiumodulesystem:20260225 /artifacts $DEVKITPRO
+COPY --from=ghcr.io/wiiu-env/libiopshell:20260317 /artifacts $DEVKITPRO
+COPY --from=ghcr.io/wiiu-env/libfunctionpatcher:20260208 /artifacts $DEVKITPRO
+COPY --from=ghcr.io/wiiu-env/libkernel:20260208 /artifacts $DEVKITPRO
+COPY --from=ghcr.io/wiiu-env/libmocha:20260126 /artifacts $DEVKITPRO
 
 WORKDIR project

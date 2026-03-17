@@ -1,11 +1,14 @@
-[![CI-Release](https://github.com/wiiu-env/USBSerialLoggingModule/actions/workflows/ci.yml/badge.svg)](https://github.com/wiiu-env/USBSerialLoggingModule/actions/workflows/ci.yml)
+[![CI-Release](https://github.com/wiiu-env/IOPShellModule/actions/workflows/ci.yml/badge.svg)](https://github.com/wiiu-env/IOPShellModule/actions/workflows/ci.yml)
 
 ## Usage
 (`[ENVIRONMENT]` is a placeholder for the actual environment name.)
 
-1. Copy the file `USBSerialLoggingModule.wms` into `sd:/wiiu/environments/[ENVIRONMENT]/modules`.  
+1. Copy the file `IOPShellModule .wms` into `sd:/wiiu/environments/[ENVIRONMENT]/modules`.  
 2. Requires the [WUMSLoader](https://github.com/wiiu-env/WUMSLoader) in `sd:/wiiu/environments/[ENVIRONMENT]/modules/setup`.
+3. Requires the [FunctionPatcherModule](https://github.com/wiiu-env/FunctionPatcherModule) in `sd:/wiiu/environments/[ENVIRONMENT]/modules`.
+4. Requires the [KernelModule](https://github.com/wiiu-env/KernelModule) in `sd:/wiiu/environments/[ENVIRONMENT]/modules`.
 
+Also make sure to install [wut](https://github.com/decaf-emu/wut), [WiiUModuleSystem](https://github.com/wiiu-env/WiiUModuleSystem), [libfunctionpatcher](https://github.com/wiiu-env/libfunctionpatcher), [libkernel](https://github.com/wiiu-env/libkernel), [libiopshell](https://github.com/wiiu-env/libiopshell) and [libmocha](https://github.com/wiiu-env/libmocha).
 ## Buildflags
 
 ### Logging
@@ -21,13 +24,13 @@ It's possible to use a docker image for building. This way you don't need anythi
 
 ```
 # Build docker image (only needed once)
-docker build . -t usbserialloggermodule-builder
+docker build . -t iopshellmodule-builder
 
 # make 
-docker run -it --rm -v ${PWD}:/project usbserialloggermodule-builder make
+docker run -it --rm -v ${PWD}:/project iopshellmodule-builder make
 
 # make clean
-docker run -it --rm -v ${PWD}:/project usbserialloggermodule-builder make clean
+docker run -it --rm -v ${PWD}:/project iopshellmodule-builder make clean
 ```
 
 ## Format the code via docker
