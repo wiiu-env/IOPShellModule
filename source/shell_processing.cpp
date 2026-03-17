@@ -9,6 +9,163 @@
 #include <vector>
 #include <wums/exports.h>
 
+#include <string>
+#include <vector>
+
+namespace {
+    class ConsoleTable {
+    public:
+        enum Alignment { LEFT,
+                         RIGHT };
+
+        // Added `maxWidth` (0 means no limit, dynamically stretches)
+        void AddColumn(const std::string &title, const Alignment align = LEFT, size_t maxWidth = 0) {
+            mCols.push_back({title, align, title.length(), maxWidth});
+        }
+
+        void AddRow(const std::vector<std::string> &rowData) {
+            if (rowData.size() != mCols.size()) return;
+            mRows.push_back(rowData);
+            updateWidths(rowData);
+        }
+
+        void AddFooter(const std::vector<std::string> &footerData) {
+            if (footerData.size() != mCols.size()) return;
+            mFooter = footerData;
+            updateWidths(footerData);
+        }
+
+        void Print() {
+            PrintSeparator();
+
+            // Print Header
+            OSReport("|");
+            for (const auto &col : mCols) printCell(col.title, col.width, col.align);
+            OSReport("\n");
+
+            PrintSeparator();
+
+            size_t totalWidth = 1;
+            for (const auto &col : mCols) {
+                totalWidth += col.width + 3;
+            }
+            std::string border(totalWidth, '-');
+
+            // Print Rows (Multi-line support)
+            for (const auto &row : mRows) {
+                PrintRowWrapped(row);
+                OSReport("%s\n", border.c_str());
+            }
+
+            // Print Footer
+            if (!mFooter.empty()) {
+                PrintSeparator();
+                PrintRowWrapped(mFooter);
+            }
+        }
+
+    private:
+        struct Column {
+            std::string title;
+            Alignment align;
+            size_t width;
+            size_t maxWidth;
+        };
+
+        std::vector<Column> mCols;
+        std::vector<std::vector<std::string>> mRows;
+        std::vector<std::string> mFooter;
+
+        void updateWidths(const std::vector<std::string> &data) {
+            for (size_t i = 0; i < mCols.size(); ++i) {
+                size_t len = data[i].length();
+                // Cap the column width if a maxWidth is set
+                if (mCols[i].maxWidth > 0 && len > mCols[i].maxWidth) {
+                    len = mCols[i].maxWidth;
+                }
+                if (len > mCols[i].width) {
+                    mCols[i].width = len;
+                }
+            }
+        }
+
+        void PrintSeparator() const {
+            OSReport("|");
+            for (const auto &col : mCols) {
+                std::string line(col.width + 2, '-');
+                OSReport("%s|", line.c_str());
+            }
+            OSReport("\n");
+        }
+
+        static void printCell(const std::string &text, const size_t width, const Alignment align) {
+            if (align == LEFT) OSReport(" %-*s |", static_cast<int>(width), text.c_str());
+            else
+                OSReport(" %*s |", static_cast<int>(width), text.c_str());
+        }
+
+        // --- New Text Wrapping Logic ---
+        void PrintRowWrapped(const std::vector<std::string> &row) {
+            std::vector<std::vector<std::string>> wrappedCells(row.size());
+            size_t maxLines = 1;
+
+            // Step 1: Wrap text for each cell in the row
+            for (size_t i = 0; i < row.size(); ++i) {
+                wrappedCells[i] = WrapText(row[i], mCols[i].width);
+                if (wrappedCells[i].size() > maxLines) {
+                    maxLines = wrappedCells[i].size();
+                }
+            }
+
+            // Step 2: Print the row line-by-line
+            for (size_t lineIdx = 0; lineIdx < maxLines; ++lineIdx) {
+                OSReport("|");
+                for (size_t colIdx = 0; colIdx < row.size(); ++colIdx) {
+                    std::string cellText = "";
+                    if (lineIdx < wrappedCells[colIdx].size()) {
+                        cellText = wrappedCells[colIdx][lineIdx];
+                    }
+                    printCell(cellText, mCols[colIdx].width, mCols[colIdx].align);
+                }
+                OSReport("\n");
+            }
+        }
+
+        static std::vector<std::string> WrapText(std::string text, size_t maxWidth) {
+            std::vector<std::string> lines;
+            if (text.empty()) {
+                lines.push_back("");
+                return lines;
+            }
+
+            // If maxWidth is 0 (unlimited), just return the raw string
+            if (maxWidth == 0) {
+                lines.push_back(text);
+                return lines;
+            }
+
+            // Wrap text by spaces
+            while (text.length() > maxWidth) {
+                size_t spaceIndex = text.rfind(' ', maxWidth);
+                if (spaceIndex == std::string::npos || spaceIndex == 0) {
+                    // No space found within limit, force break the word
+                    lines.push_back(text.substr(0, maxWidth));
+                    text = text.substr(maxWidth);
+                } else {
+                    // Break at the last found space
+                    lines.push_back(text.substr(0, spaceIndex));
+                    text = text.substr(spaceIndex + 1);
+                }
+            }
+            if (!text.empty()) {
+                lines.push_back(text);
+            }
+            return lines;
+        }
+    };
+} // namespace
+
+
 struct CommandEntry {
     IOPShell_CommandCallback cb = {};
     std::string description;
@@ -174,12 +331,24 @@ IOPShellModule_Error Shell_Process(char *commandLine) {
     // --- Built-in Help Command ---
     if (cmd == "help") {
         OSReport("--- Available Commands ---\n");
-        OSReport("%-12s - %s - %s\n", "help", "Lists all available commands", "");
+        ConsoleTable table;
+
+        // Setup Columns: "Title", Alignment, MaxWidth
+        table.AddColumn("Command", ConsoleTable::LEFT, 20);
+        table.AddColumn("Description", ConsoleTable::LEFT, 70);
+        table.AddColumn("Usage", ConsoleTable::LEFT, 70);
+
+        // Add the help command itself
+        table.AddRow({"help", "Lists all available commands", ""});
+
+        // Iterate through registry
         std::lock_guard lock(sRegistryMutex);
         for (const auto &[cmdName, cmdEntry] : sRegistry) {
             if (!cmdEntry.showInHelp) continue;
-            OSReport("%-12s - %s - %s\n", cmdName.c_str(), cmdEntry.description.c_str(), cmdEntry.usage.c_str());
+            table.AddRow({cmdName, cmdEntry.description, cmdEntry.usage});
         }
+
+        table.Print();
         return IOPSHELL_MODULE_ERROR_SUCCESS;
     }
 
