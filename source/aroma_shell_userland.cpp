@@ -18,6 +18,8 @@
 #define QUEUE_CAPACITY 4
 #define CMD_MAX_SIZE   0x200
 
+#define THREAD_NAME    "IOShell Aroma Command Receiving Thread"
+
 namespace {
     OSThread *sThread   = nullptr;
     void *sStack        = nullptr;
@@ -133,7 +135,7 @@ void StartAromaShellUserlandCommandReceiveThread() {
     sThreadRunning = true;
     OSMemoryBarrier();
 
-    OSSetThreadName(sThread, "IOShell Aroma Command Receiving Thread");
+    OSSetThreadName(sThread, THREAD_NAME);
     OSResumeThread(sThread);
 }
 
@@ -178,3 +180,17 @@ void AromaShellWakeUpReceiverThread() {
     }
     OSRestoreInterrupts(enabled);
 }
+
+DECL_FUNCTION(void, OSCancelThread, OSThread *thread) {
+
+    if (sThreadRunning && thread == sThread) {
+        DEBUG_FUNCTION_LINE_INFO("Prevent calling OSCancelThread for \"%s\", instead stop it", THREAD_NAME);
+        StopAromaShellUserlandCommandReceiveThread();
+        return;
+    }
+    real_OSCancelThread(thread);
+}
+
+// clang-format off
+function_replacement_data_t OSCancelThreadReplacement = REPLACE_FUNCTION(OSCancelThread, LIBRARY_COREINIT, OSCancelThread);
+// clang-format on
