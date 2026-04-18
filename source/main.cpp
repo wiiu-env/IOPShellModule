@@ -43,6 +43,11 @@ WUMS_INITIALIZE() {
         }
     }
 
+    wasPatched = false;
+    if (FunctionPatcher_AddFunctionPatch(&OSCancelThreadReplacement, nullptr, &wasPatched) != FUNCTION_PATCHER_RESULT_SUCCESS || !wasPatched) {
+        OSFatal("homebrew_content_redirection: Failed to patch OSCancelThreadReplacement");
+    }
+
     // Start iopshell on kernel
     KernelPatchSyscall(0x51, (uint32_t) &IopShellInitInternal);
     SC_0x51();
